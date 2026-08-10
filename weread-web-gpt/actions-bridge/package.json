@@ -1,0 +1,14 @@
+{
+  "name": "weread-gpt-actions-bridge",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only WeRead bridge for ChatGPT GPT Actions",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check lib/action-handler.mjs && node --check api/index.mjs && node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

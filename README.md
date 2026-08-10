@@ -1,95 +1,115 @@
-# Bieji Codex Skills
+# Bieji AI Skills
+
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
 [![GitHub stars](https://img.shields.io/github/stars/benabcben/bieji-codex-skills?style=social)](https://github.com/benabcben/bieji-codex-skills/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Two reusable Codex skills for turning knowledge into durable memory and connecting Codex to WeRead reading data.
+This repository publishes two reusable AI assets:
 
-两个可复用的 Codex Skill：把知识转化为长期记忆，并让 Codex 读取微信读书数据。
-
-## Skills
-
-| Skill | Purpose | External dependency |
+| Asset | Product surface | Purpose |
 |---|---|---|
-| `knowledge-card-maker` | Create reviewable, atomic, transferable Anki or SuperMemo card drafts from books, articles, courses, and notes | None |
-| `weread-skills` | Search books and read shelf, notes, highlights, reviews, recommendations, progress, and reading statistics | A valid `WEREAD_API_KEY` |
+| `knowledge-card-maker` | Codex Skill | Turn books, articles, courses, and notes into reviewable Anki or SuperMemo card drafts |
+| `weread-web-gpt` | ChatGPT Custom GPT with GPT Actions | Query the owner's WeRead books, shelf, progress, highlights, thoughts, reviews, statistics, and recommendations through a read-only web bridge |
 
-## Why these skills
+## WeRead Web GPT architecture
 
-### Knowledge Card Maker
+```mermaid
+flowchart LR
+    U["You or a user"] --> G["ChatGPT Custom GPT"]
+    G --> A["GPT Action OpenAPI"]
+    A --> V["Vercel actions bridge"]
+    V --> W["Official WeRead Agent Gateway"]
+    W --> D["Your WeRead data"]
+```
 
-1. Uses the complete SuperMemo 20 rules as a quality baseline.
-2. Optimizes for retrieval, discrimination, transfer, and long term review cost.
-3. Produces a reviewable draft first.
-4. Never writes to Anki unless the user explicitly authorizes it.
+The public package contains Custom GPT instructions, an OpenAPI schema, and the Vercel bridge source. It does not contain the previous local direct-call WeRead Skill.
 
-### WeRead Skills
+## Bilingual interface
 
-1. Uses the WeRead Agent API Gateway contract.
-2. Keeps business parameters flat and reports `skill_version` on every request.
-3. Reads book search, shelf, notes, highlights, reviews, recommendations, progress, and statistics.
-4. Uses returned deep links and documented field meanings instead of guessing.
-5. This public release is read only and contains no API key or personal reading data.
+1. Use the language links at the top of this page to switch repository documentation.
+2. The deployed bridge landing page provides a persistent `中文` and `English` switch.
+3. The Custom GPT follows the user's language automatically.
+4. Enter `切换中文` or `Switch to English` to override the current GPT language.
 
-## Install
+## Knowledge Card Maker
+
+The Skill follows the complete SuperMemo 20 rules, emphasizes atomic retrieval and transfer, and returns a reviewable draft before any Anki write.
 
 ### Repository use
 
-Clone the repository, open Codex from inside it, and Codex will discover the skills under `.agents/skills`.
+Clone the repository and launch Codex from inside it. Codex discovers the Skill under `.agents/skills`.
 
 ```bash
 git clone https://github.com/benabcben/bieji-codex-skills.git
 cd bieji-codex-skills
 ```
 
-Invoke either skill explicitly:
-
-```text
-$knowledge-card-maker 将这段材料做成适合长期复习的卡片草稿
-$weread-skills 查看我这个月的阅读统计
-```
-
-### User level install
+### User-level install
 
 ```bash
 mkdir -p "$HOME/.agents/skills"
 cp -R .agents/skills/knowledge-card-maker "$HOME/.agents/skills/"
-cp -R .agents/skills/weread-skills "$HOME/.agents/skills/"
 ```
 
-Restart Codex after installing or updating a skill.
+Invoke it with:
 
-## WeRead setup and privacy
-
-Set your key locally. Never commit it to a repository or paste a real key into an issue.
-
-```bash
-export WEREAD_API_KEY="<your-key>"
+```text
+$knowledge-card-maker Turn this material into a reviewable set of durable cards.
 ```
 
-Requests made by `weread-skills` are sent to `https://i.weread.qq.com/api/agent/gateway`. The key is bound to the user's WeRead identity, so anyone who receives it may be able to read data available to that identity. Users are responsible for obtaining a valid key and complying with WeRead terms and applicable law.
+## WeRead Web GPT setup
 
-The names and trademarks of WeRead, Anki, SuperMemo, OpenAI, and Codex belong to their respective owners. This repository is an independent community project.
+The files are under [`weread-web-gpt`](./weread-web-gpt).
+
+### 1. Deploy the bridge
+
+Deploy `weread-web-gpt/actions-bridge` as a Vercel project and configure two server-side environment variables:
+
+```text
+WEREAD_API_KEY=your-own-weread-key
+ACTION_TOKEN=a-new-long-random-token
+```
+
+Keep both values out of Git, issues, screenshots, and chat messages.
+
+### 2. Configure the Custom GPT
+
+1. Create or edit a Custom GPT in ChatGPT.
+2. Paste [`GPT-INSTRUCTIONS.md`](./weread-web-gpt/GPT-INSTRUCTIONS.md) into Instructions.
+3. Add a new Action and paste [`openapi.yaml`](./weread-web-gpt/openapi.yaml).
+4. Replace `servers.url` with your deployed HTTPS domain.
+5. Configure Action authentication as an API Key with Bearer auth.
+6. Enter `ACTION_TOKEN`. Never enter `WEREAD_API_KEY` in the GPT editor.
+7. Test `Search for The Three-Body Problem` and `切换中文`.
+
+## Security and sharing boundary
+
+The bridge only allows an explicit read-only endpoint list, injects `skill_version` server-side, blocks identity and credential fields from model input, limits request and response sizes, uses timeouts, and sends no-store security headers.
+
+Each user should deploy a separate bridge with their own WeRead key. A shared Custom GPT backed by one fixed owner key can expose that owner's shelf, highlights, thoughts, progress, and reading statistics to every authorized caller. Keep the GPT private unless the deployment provides genuine per-user authentication and key isolation.
 
 ## Project structure
 
 ```text
-.agents/skills/
-├── knowledge-card-maker/
-│   ├── SKILL.md
-│   ├── agents/openai.yaml
-│   └── references/
-└── weread-skills/
-    ├── SKILL.md
-    ├── agents/openai.yaml
-    └── references/
+.
+├── .agents/skills/knowledge-card-maker/
+├── weread-web-gpt/
+│   ├── GPT-INSTRUCTIONS.md
+│   ├── openapi.yaml
+│   └── actions-bridge/
+├── docs/
+├── README.md
+└── README.zh-CN.md
 ```
 
 ## Contributing
 
-Open an issue for reproducible bugs, unclear field semantics, or a concrete card quality failure. Do not include credentials, private notes, book highlights, or personal identifiers.
+Open an issue for a reproducible bridge failure, unclear field semantics, or a concrete card-quality problem. Remove all credentials, reading notes, highlights, and personal identifiers before posting.
 
-If this repository helps your learning workflow, use the GitHub Star button to bookmark it and help more people discover it.
+If the project helps your workflow, use the GitHub Star button to bookmark it and help others discover it.
 
 ## License
 

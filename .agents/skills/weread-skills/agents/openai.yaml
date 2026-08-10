@@ -1,4 +1,0 @@
-interface:
-  display_name: "微信读书助手"
-  short_description: "搜索书籍，并读取书架、笔记、阅读统计、公开书评与个性化推荐"
-  default_prompt: "使用 $weread-skills 查看我的微信读书数据，并按文档口径解释结果。"

@@ -1,0 +1,258 @@
+openapi: 3.1.1
+info:
+  title: WeRead Web GPT Read-only Actions
+  version: 1.1.0
+  description: Read-only WeRead queries for books, shelf, highlights, thoughts, reviews, reading statistics, and recommendations. 支持微信读书只读查询。
+servers:
+  - url: https://your-weread-bridge.vercel.app
+    description: Replace with your deployed HTTPS domain. 请替换为你部署后的 HTTPS 域名。
+paths:
+  /actions/weread:
+    post:
+      operationId: wereadRequest
+      summary: Query WeRead data / 查询微信读书数据
+      description: Read-only access to the official WeRead Agent Gateway. api_name and business parameters stay at the top level, and the server injects skill_version. 只读调用微信读书官方 Agent Gateway。
+      x-openai-isConsequential: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeReadRequest'
+      responses:
+        '200':
+          description: 微信读书查询结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errcode:
+                    type: integer
+                    description: 微信读书接口错误码，0 表示成功
+                  errmsg:
+                    type: string
+                    description: 微信读书接口错误信息
+                  api_name:
+                    type: string
+                    description: 实际执行的只读接口；聚合查询时为 /personal/today-notes
+                  date:
+                    type: string
+                    format: date
+                    description: 聚合笔记查询的目标日期，按 Asia/Shanghai 解释
+                  books:
+                    type: array
+                    description: 聚合笔记查询返回的当天有更新书籍及实际新增内容
+                    items:
+                      type: object
+                      properties:
+                        bookId:
+                          type: string
+                        book:
+                          type: object
+                          properties:
+                            bookId:
+                              type: string
+                            title:
+                              type: string
+                            author:
+                              type: string
+                          additionalProperties: true
+                        highlights:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              markText:
+                                type: string
+                              chapterUid:
+                                type: integer
+                              chapterTitle:
+                                type: string
+                              range:
+                                type: string
+                              createTime:
+                                type: integer
+                            additionalProperties: true
+                        thoughts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              content:
+                                type: string
+                              abstract:
+                                type: string
+                              chapterUid:
+                                type: integer
+                              chapterName:
+                                type: string
+                              range:
+                                type: string
+                              createTime:
+                                type: integer
+                            additionalProperties: true
+                        errors:
+                          type: array
+                          items:
+                            type: string
+                      additionalProperties: true
+                additionalProperties: true
+        '400':
+          description: 请求参数不符合只读接口约定
+        '401':
+          description: Action Token 无效
+        '502':
+          description: 微信读书网关请求失败
+components:
+  securitySchemes:
+    ActionBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: ACTION_TOKEN
+  schemas:
+    WeReadRequest:
+      type: object
+      required:
+        - api_name
+      properties:
+        api_name:
+          type: string
+          enum:
+            - /_list
+            - /store/search
+            - /shelf/sync
+            - /user/notebooks
+            - /personal/today-notes
+            - /book/info
+            - /book/chapterinfo
+            - /book/getprogress
+            - /book/bestbookmarks
+            - /book/bookmarklist
+            - /book/underlines
+            - /book/readreviews
+            - /book/recommend
+            - /book/similar
+            - /readdata/detail
+            - /review/list
+            - /review/list/mine
+            - /review/single
+          description: >-
+            微信读书只读接口路径。业务参数必须和 api_name 平铺在同一层。
+            查询当天或历史日期的个人笔记优先使用 /personal/today-notes。
+            /book/bookmarklist 使用 bookId，/review/list/mine 使用小写 bookid。
+        date:
+          type: string
+          format: date
+          description: >-
+            /personal/today-notes 的目标日期，格式 YYYY-MM-DD，按 Asia/Shanghai
+            解释。可传历史日期；省略时由服务端使用北京时间今天。
+        bookId:
+          type: string
+          description: >-
+            驼峰书籍 ID。由 /store/search、/user/notebooks 或其他接口回包中的
+            真实 bookId 提供。用于 /book/info、/book/chapterinfo、
+            /book/getprogress、/book/bookmarklist、/book/bestbookmarks、
+            /book/underlines、/book/readreviews、/review/list、/book/similar。
+            不要从 deepLink 的 v 参数猜测。
+        bookid:
+          type: string
+          description: >-
+            小写参数名的书籍 ID，仅用于 /review/list/mine。值仍必须来自真实
+            bookId，不能填写书名或 deepLink 的 v 参数。
+        keyword:
+          type: string
+          description: /store/search 的搜索关键词。
+        scope:
+          type: integer
+          enum: [0, 2, 4, 6, 10, 12, 13, 14, 16]
+          description: >-
+            /store/search 的搜索范围。用户找书时显式传 10；不要把回包中的
+            results[].scope 当成请求 scope。
+        maxIdx:
+          type: integer
+          description: >-
+            搜索、公开点评或推荐接口的翻页偏移。/review/list/mine 不使用此字段。
+        count:
+          type: integer
+          minimum: 1
+          description: >-
+            分页条数。/user/notebooks、/store/search、/review/list/mine、
+            /review/list、/book/recommend 使用；/user/notebooks 建议传 100。
+        lastSort:
+          type: integer
+          description: >-
+            /user/notebooks 的翻页游标，取上一页 books 最后一项的 sort；不要使用
+            offset、limit、start 或 size。
+        synckey:
+          type: integer
+          description: >-
+            增量同步或翻页游标。用于 /review/list/mine、/review/list、
+            /book/underlines、/book/bestbookmarks、/book/readreviews 和 /review/single。
+        chapterUid:
+          type: integer
+          description: >-
+            章节 UID。用于 /book/underlines、/book/bestbookmarks、/book/readreviews；
+            需要时先从 /book/chapterinfo 获取。
+        reviewListType:
+          type: integer
+          enum: [0, 1, 2, 3, 4]
+          description: >-
+            /review/list 的筛选类型：0 全部，1 推荐，2 不行，3 最新，4 一般。
+        commentsCount:
+          type: integer
+          minimum: 0
+          description: /review/single 要拉取的评论数。
+        commentsDirection:
+          type: integer
+          enum: [0, 1]
+          description: /review/single 评论排序方向，0 倒序，1 正序。
+        likesCount:
+          type: integer
+          minimum: 0
+          description: /review/single 要拉取的点赞数。
+        likesDirection:
+          type: integer
+          enum: [0, 1]
+          description: /review/single 点赞排序方向，0 倒序，1 正序。
+        reviewId:
+          type: string
+          description: /review/single 的想法或评论 ID。
+        sessionId:
+          type: string
+          description: /book/similar 的会话 ID；由推荐相关接口回包提供时原样传递。
+        mode:
+          type: string
+          enum: [weekly, monthly, annually, overall]
+          description: /readdata/detail 的统计维度。
+        baseTime:
+          type: integer
+          description: >-
+            /readdata/detail 的历史周期基准 Unix 时间戳。传历史时间可查询对应周、
+            月或年；overall 固定使用 0。
+        reviews:
+          type: array
+          description: /book/readreviews 要查询的划线范围数组。
+          items:
+            type: object
+            required:
+              - range
+            properties:
+              range:
+                type: string
+                description: 划线位置范围，例如 2959-3007。
+              maxIdx:
+                type: integer
+              count:
+                type: integer
+              synckey:
+                type: integer
+            additionalProperties: false
+        listTypes:
+          type: array
+          items:
+            type: integer
+          description: /book/similar 可选的推荐类型数组，由服务端按接口约定处理。
+      additionalProperties: true
+security:
+  - ActionBearer: []
