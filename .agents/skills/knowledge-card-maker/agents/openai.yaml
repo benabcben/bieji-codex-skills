@@ -1,0 +1,4 @@
+interface:
+  display_name: "知识制卡器"
+  short_description: "把知识材料转化为原子化、可理解、可迁移的高质量卡片"
+  default_prompt: "使用 $knowledge-card-maker 将这段材料转化为适合长期复习的高质量卡片，并说明取舍。"
